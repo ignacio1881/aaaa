@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>SIA Global - Liceo Diego Portales</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.18.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.18.0/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        :root { 
+            --primary: #0071e3; 
+            --bg: #f5f5f7; 
+            --glass: rgba(255, 255, 255, 0.85); 
+            --text: #1d1d1f; 
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        
+        body { 
+            background: #e5e5e7; 
+            color: var(--text); 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            overflow: hidden; 
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        /* Contenedor Responsivo Principal */
+        .app-container {
+            width: 100vw; height: 100vh;
+            background: var(--glass); 
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            display: flex; 
+            flex-direction: column; /* Por defecto para móvil */
+            overflow: hidden; 
+            border: none;
+        }
+
+        /* Diseño para PC (Escritorio) */
+        @media (min-width: 768px) {
+            .app-container {
+                width: 95vw; height: 92vh; max-width: 1200px;
+                flex-direction: row; /* Barra lateral en PC */
+                border-radius: 28px;
+                box-shadow: 0 50px 100px rgba(0,0,0,0.1);
+                border: 1px solid rgba(255,255,255,0.4);
+            }
+        }
+
+        /* Sidebar Responsiva */
+        .sidebar { 
+            width: 100%; /* Pantalla completa en móvil */
+            background: rgba(255,255,255,0.4); 
+            border-bottom: 1px solid rgba(0,0,0,0.06); 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: row; /* Elementos en línea para móvil */
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        @media (min-width: 768px) {
+            .sidebar { 
+                width: 260px; 
+                height: 100%;
+                border-right: 1px solid rgba(0,0,0,0.06); 
+                border-bottom: none;
+                padding: 35px 20px; 
+                flex-direction: column; /* Vertical en PC */
+                align-items: flex-start;
+                justify-content: flex-start;
+            }
+        }
+
+        .sidebar-logo { width: 50px; border-radius: 10px; }
+        @media (min-width: 768px) { .sidebar-logo { width: 70px; border-radius: 15px; margin-bottom: 30px; } }
+
+        .nav-links { display: flex; flex-direction: row; gap: 10px; }
+        @media (min-width: 768px) { .nav-links { flex-direction: column; width: 100%; gap: 10px; } }
+
+        /* Main Content Responsivo */
+        .main-content { 
+            flex: 1; 
+            padding: 20px; /* Menos padding en móvil */
+            overflow-y: auto; 
+            background: rgba(255,255,255,0.1); 
+            -webkit-overflow-scrolling: touch; /* Scroll suave en iOS */
+        }
+        @media (min-width: 768px) { .main-content { padding: 45px; } }
+        
+        .screen { display: none; flex-direction: column; animation: slideUp 0.4s ease-out; width: 100%; align-items: center; }
+        .screen.active { display: flex; }
+        @media (min-width: 768px) { .screen { align-items: flex-start; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        #clock { font-size: 40px; font-weight: 700; color: var(--primary); letter-spacing: -1px; text-align: center; }
+        @media (min-width: 768px) { #clock { font-size: 64px; letter-spacing: -2px; text-align: left; } }
+        
+        #date { color: #86868b; margin-bottom: 20px; text-align: center; font-size: 14px; }
+        @media (min-width: 768px) { #date { text-align: left; margin-bottom: 30px; font-size: 16px; } }
+
+        .input-field { width: 100%; max-width: 400px; padding: 14px; border-radius: 12px; border: 1px solid #d2d2d7; margin-bottom: 12px; outline: none; font-size: 16px; text-align: center; }
+        @media (min-width: 768px) { .input-field { padding: 16px; margin-bottom: 15px; text-align: left; } }
+        
+        .btn { padding: 14px 20px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 14px; text-align: center; }
+        @media (min-width: 768px) { .btn { padding: 16px 24px; font-size: 16px; } }
+        .btn-primary { background: var(--primary); color: white; width: 100%; max-width: 400px; }
+        
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; width: 100%; max-width: 400px; }
+        @media (min-width: 768px) { .card-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; max-width: 100%; } }
+        .card { background: white; padding: 15px; border-radius: 14px; text-align: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.02); transition: 0.3s; border: 1px solid transparent; }
+        @media (min-width: 768px) { .card { padding: 20px; border-radius: 18px; box-shadow: 0 4px 15px rgba(0,0,0,0.02); } }
+        .card:hover { transform: translateY(-3px); box-shadow: 0 10px 25px rgba(0,0,0,0.08); border-color: var(--primary); }
+        .card h3 { font-size: 16px; }
+        @media (min-width: 768px) { .card h3 { font-size: 18px; } }
+
+        .year-scroll { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; width: 100%; }
+        @media (min-width: 768px) { .year-scroll { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; } }
+        .month-box { background: white; padding: 15px; border-radius: 15px; }
+        .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 10px; }
+        @media (min-width: 768px) { .days-grid { gap: 4px; } }
+        .day-dot { aspect-ratio: 1; border-radius: 4px; background: #f2f2f7; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 600; }
+        @media (min-width: 768px) { .day-dot { border-radius: 5px; font-size: 10px; } }
+        .p-dot { background: #34c759 !important; color: white; }
+        .a-dot { background: #ff3b30 !important; color: white; }
+
+        #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d1d1f; color: white; padding: 10px 25px; border-radius: 50px; opacity: 0; transition: 0.4s; z-index: 999; font-size: 12px; }
+        @media (min-width: 768px) { #toast { bottom: 30px; padding: 12px 30px; font-size: 14px; } }
+    </style>
+</head>
+<body>
+
+<div id="toast">Sincronizando...</div>
+
+<div class="app-container">
+    <aside class="sidebar">
+        <img src="logo.jpg" class="sidebar-logo">
+        <nav class="nav-links">
+            <button class="btn" style="text-align:left; background: rgba(0,113,227,0.1); color: var(--primary); width: auto;" onclick="nav('home')">🏠 <span class="btn-text">Registro</span></button>
+            <button class="btn" style="text-align:left; background:none; color:#424245; width: auto;" onclick="nav('auth')">🔒 <span class="btn-text">Admin</span></button>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <section id="home" class="screen active">
+            <h1 id="clock">00:00:00</h1>
+            <p id="date"></p>
+            <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+                <select id="cur" class="input-field">
+                    <option value="1A">1º Medio A</option><option value="1B">1º Medio B</option><option value="1C">1º Medio C</option>
+                    <option value="2A">2º Medio A</option><option value="2B">2º Medio B</option><option value="2C">2º Medio C</option>
+                    <option value="3A">3º Medio A</option><option value="3B">3º Medio B</option><option value="3C">3º Medio C</option>
+                    <option value="4A">4º Medio A</option><option value="4B">4º Medio B</option><option value="4C">4º Medio C</option>
+                </select>
+                <input type="number" id="num" class="input-field" placeholder="Número de Lista">
+                <button class="btn btn-primary" onclick="pushAsist()">Confirmar Asistencia</button>
+            </div>
+        </section>
+
+        <section id="auth" class="screen">
+            <h2>Acceso Administrativo</h2><br>
+            <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+                <input type="password" id="pass" class="input-field" placeholder="Clave Maestra">
+                <button class="btn btn-primary" onclick="checkAuth()">Entrar</button>
+            </div>
+        </section>
+
+        <section id="admin" class="screen">
+            <h1>Panel Global 2026</h1><br>
+            <div class="card-grid">
+                <div class="card" onclick="renderCursos(); nav('cursos')"><h3>📋 Cursos</h3><p style="font-size: 11px; color: #86868b;">Expedientes</p></div>
+                <div class="card" onclick="nav('excel')"><h3>📊 Reportes</h3><p style="font-size: 11px; color: #86868b;">Descargar</p></div>
+            </div>
+        </section>
+
+        <section id="cursos" class="screen">
+            <button class="btn btn-ghost" style="width:fit-content; margin-bottom:15px; padding: 10px;" onclick="nav('admin')">← Volver</button>
+            <div class="card-grid" id="grid-c"></div>
+        </section>
+
+        <section id="alumnos" class="screen">
+            <button class="btn btn-ghost" style="width:fit-content; margin-bottom:15px; padding: 10px;" onclick="nav('cursos')">← Cursos</button>
+            <div class="card-grid" id="grid-a"></div>
+        </section>
+
+        <section id="exp" class="screen">
+            <button class="btn btn-ghost" style="width:fit-content; margin-bottom:15px; padding: 10px;" onclick="nav('alumnos')">← Lista</button>
+            <h1 id="st-name" style="font-size: 20px; margin-bottom: 10px;"></h1>
+            <div class="year-scroll" id="year-view"></div>
+        </section>
+
+        <section id="excel" class="screen">
+            <button class="btn btn-ghost" style="width:fit-content; margin-bottom:15px; padding: 10px;" onclick="nav('admin')">← Volver</button>
+            <h2>Generar Reporte Excel</h2><br>
+            <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+                <select id="ex-c" class="input-field"></select>
+                <button class="btn btn-primary" style="background:#1d6f42" onclick="downloadExcel()">Descargar .xlsx</button>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    // Configuración de Ignacio San Martin
+    const firebaseConfig = {
+        apiKey: "AIzaSyBBab6vQ571WHT8ev6IGHOKNuQIqcvMYWY",
+        authDomain: "asistencia-liceo-67386.firebaseapp.com",
+        projectId: "asistencia-liceo-67386",
+        storageBucket: "asistencia-liceo-67386.firebasestorage.app",
+        messagingSenderId: "864753225340",
+        appId: "1:864753225340:web:09993e89d598b85ffcc3f9",
+        databaseURL: "https://asistencia-liceo-67386-default-rtdb.firebaseio.com"
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const NOMINA = ["Abello, Juan", "Acevedo, María", "Aguilera, Pedro", "Alarcón, Sofía", "Alvarado, Luis", "Araya, Constanza", "Astudillo, Diego", "Barraza, Valentina", "Becerra, Lucas", "Beltrán, Martina", "Bravo, Benjamín", "Bustos, Camila", "Cáceres, Javier", "Campos, Francisca", "Carrasco, Matías", "Castillo, Isidora", "Castro, Nicolás", "Cifuentes, Antonia", "Contreras, Felipe", "Cortés, Gabriela", "Díaz, Sebastián", "Donoso, Fernanda", "Espinoza, Ignacio", "Farías, Daniela", "Flores, Rodrigo", "Fuentes, Catalina", "García, Andrés", "Garrido, Esperanza", "Gómez, Hernán", "González, Javiera", "Guerra, Pablo", "Gutiérrez, Monserrat", "Henríquez, Jorge", "Herrera, Noemi", "Ibarra, Ricardo", "Iturra, Florencia", "Jara, Esteban", "Jiménez, Natalia", "Lagos, Cristóbal", "Leiva, Belén", "López, Gabriel", "Maldonado, Pía"];
+    const CURSOS = ["1A", "1B", "1C", "2A", "2B", "2C", "3A", "3B", "3C", "4A", "4B", "4C"];
+
+    // Ocultar textos largos en móvil para la barra de navegación
+    function checkMobileText() {
+        const texts = document.querySelectorAll('.btn-text');
+        if (window.innerWidth < 768) {
+            texts.forEach(t => t.style.display = 'none');
+        } else {
+            texts.forEach(t => t.style.display = 'inline');
+        }
+    }
+    window.addEventListener('resize', checkMobileText);
+    checkMobileText();
+
+    function nav(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'excel') {
+            const s = document.getElementById('ex-c'); s.innerHTML = "";
+            CURSOS.forEach(c => s.innerHTML += `<option value="${c}">Curso ${c}</option>`);
+        }
+    }
+
+    function toast(m) {
+        const t = document.getElementById('toast'); t.textContent = m;
+        t.style.opacity = "1"; setTimeout(() => t.style.opacity = "0", 2500);
+    }
+
+    function updateClock() {
+        const n = new Date();
+        document.getElementById('clock').textContent = n.toLocaleTimeString('es-CL');
+        document.getElementById('date').textContent = n.toLocaleDateString('es-CL', {weekday:'long', day:'numeric', month:'long'});
+    }
+    setInterval(updateClock, 1000); updateClock();
+
+    function pushAsist() {
+        const c = document.getElementById('cur').value, n = document.getElementById('num').value;
+        if(!c || !n || n > 42 || n < 1) return toast("❌ Datos inválidos");
+        const hoy = new Date().toLocaleDateString('es-CL').replace(/\//g, "-");
+        db.ref(`asistencia/${c}/${n}/${hoy}`).set(true).then(() => {
+            toast("✅ Guardado: " + NOMINA[n-1]);
+            document.getElementById('num').value = "";
+        });
+    }
+
+    function checkAuth() {
+        if(document.getElementById('pass').value === "Carlos2026") nav('admin');
+        else toast("❌ Clave incorrecta");
+    }
+
+    function renderCursos() {
+        const g = document.getElementById('grid-c'); g.innerHTML = "";
+        CURSOS.forEach(c => g.innerHTML += `<div class="card" onclick="renderAlumnos('${c}')"><h3>Curso ${c}</h3></div>`);
+    }
+
+    function renderAlumnos(c) {
+        const g = document.getElementById('grid-a'); g.innerHTML = "";
+        for(let i=1; i<=42; i++) g.innerHTML += `<div class="card" style="padding:10px" onclick="renderExp('${c}',${i})"><strong style="font-size:12px">${i}. ${NOMINA[i-1]}</strong></div>`;
+        nav('alumnos');
+    }
+
+    function renderExp(cur, cod) {
+        document.getElementById('st-name').textContent = NOMINA[cod-1];
+        const v = document.getElementById('year-view'); v.innerHTML = "Cargando historial...";
+        const hoy = new Date();
+
+        db.ref(`asistencia/${cur}/${cod}`).once('value', (snap) => {
+            const logs = snap.val() || {};
+            v.innerHTML = "";
+            for(let m=0; m<12; m++) {
+                const temp = new Date(2026, m, 1);
+                let h = `<div class="month-box"><h4 style="text-transform:capitalize; font-size:14px;">${temp.toLocaleString('es-CL',{month:'long'})}</h4><div class="days-grid">`;
+                const total = new Date(2026, m+1, 0).getDate();
+                for(let d=1; d<=total; d++) {
+                    const dia = new Date(2026, m, d);
+                    const fStr = dia.toLocaleDateString('es-CL').replace(/\//g, "-");
+                    let dot = "";
+                    if(dia.getDay() !== 0 && dia.getDay() !== 6) {
+                        if(logs[fStr]) dot = "p-dot";
+                        else if(dia < hoy) dot = "a-dot";
+                    }
+                    h += `<div class="day-dot ${dot}">${d}</div>`;
+                }
+                v.innerHTML += h + `</div></div>`;
+            }
+        });
+        nav('exp');
+    }
+
+    function downloadExcel() {
+        const c = document.getElementById('ex-c').value;
+        db.ref(`asistencia/${c}`).once('value', (snap) => {
+            const data = snap.val() || {};
+            let rows = [];
+            for(let i=1; i<=42; i++) {
+                const logs = data[i] || {};
+                rows.push({ "Nº": i, "Nombre": NOMINA[i-1], "Total Asistencias": Object.keys(logs).length });
+            }
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Asistencia");
+            XLSX.writeFile(wb, `Asistencia_${c}_Global.xlsx`);
+            toast("📥 Descargando...");
+        });
+    }
+</script>
+</body>
+</html>
